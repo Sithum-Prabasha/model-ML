@@ -7,7 +7,7 @@ CIFAR-10 image classification with PyTorch: MLP vs CNN, regularisation, and the 
 Run the notebooks in this order. Exercise 2 reads the Exercise 1 results, and Exercise 4 checks its baseline against the Exercise 3 results.
 
 | Order | File | What it does | Measured runtime (GPU) |
-|---|---|---|---|
+|---|---|---|
 | 1 | `Ex1_MLP.ipynb` | Trains and evaluates a three-layer Multi-Layer Perceptron | about 40 s |
 | 2 | `Ex2_CNN.ipynb` | Trains a three-layer CNN and compares it with the MLP | about 40 s |
 | 3 | `Ex3_Regularisation.ipynb` | Evaluates dropout and data augmentation over 3 seeds, with a 60-epoch extension | about 24 min |

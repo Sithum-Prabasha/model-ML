@@ -66,6 +66,6 @@ Each extension is a clearly labelled final section of its notebook, with its own
 
 `tools/compare_results.py` compares every JSON file in `results/` with a backup folder, value by value: accuracies, losses, selected epochs, summaries, paired differences, parameter counts and MACs. It ignores only training-time fields, and it lists any difference.
 
-```
+
 python tools/compare_results.py --new results --old ../results_backup_before_final_run
-```
+

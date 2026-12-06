@@ -493,3 +493,104 @@ python report_figures/make_report_figures.py results <output_folder>
 `report_figures/extra/` holds 11 more figures (dataset samples, class distribution, first-layer filters, per-class comparison, ablation bars, dropout-rate selection, complexity bars, overfitting gap, validation curves, training loss, per-method accuracy curves). `results/figures/` holds all 25 figures written by the notebooks.
 
 ---
+## 12. Verification and quality assurance
+
+| Check | Result |
+|---|---|
+| Clean re-run of all four notebooks from fresh kernels | All cells executed, **no errors** |
+| `tools/compare_results.py`, new run vs backup, every value except timings | **12,859 compared, 12,859 identical, 0 different** |
+| Every number in the report checked against the JSON | 277 pass; the only mismatches were timings, which were updated to the final run |
+| Code checked against what the report claims (split, settings, models, dropout placement, augmentation, seeds, MAC counting, gap definitions) | Matches |
+| Ex4 baseline vs Ex3 baseline, per seed | Identical |
+| Error paths (download failure, missing earlier results) | Tested separately; each raises a clear error |
+| 2-epoch smoke tests (`QUICK_RUN=1`), all four notebooks | Pass |
+| Submission ZIP | Valid notebooks (`nbformat.read`), no absolute paths or usernames, no `data/` or `.venv/` |
+
+To repeat the comparison after a re-run:
+
+```bash
+python tools/compare_results.py --new results --old ../results_backup_before_final_run
+```
+
+Only training-time fields may differ between runs.
+
+---
+
+## 13. Development history
+
+| Stage | Commit | What happened |
+|---|---|---|
+| Setup | `5dc746b` | Project files, environment and runner instructions |
+| Exercise 1 | `e0cc7aa`, `45f21ed` | First MLP notebook, executed run and figures |
+| Speed-up | `456fcaa` | DataLoader replaced by the GPU-resident pipeline: 470 s → about 18 s for 30 epochs |
+| Exercise 2 | `afd2206` | CNN notebook and MLP comparison |
+| Reproducibility | `f49bcc8` | Fixed split seed added to the shared cells; Ex1 and Ex2 re-run |
+| Exercise 3 | `e6353a4` | Dropout-rate selection, augmentation ablation, combined model, 3 seeds |
+| Exercise 4 | `f27c3c7` | Width/depth sweep with parameters, MACs and timings, 3 seeds |
+| Housekeeping | `4856bc8` | `.gitattributes` to keep notebooks on LF line endings |
+| Extension 1 | `98fecb2` | Ex3 60-epoch extension: tests whether the 30-epoch budget biased the comparison |
+| Extension 2 | `b2f31c7` | Ex4 learning-rate extension: tests whether width failed for optimisation reasons |
+| Verification | `937410f` | Clean re-run of everything; 12,859 values identical; report checked line by line |
+| Polish | `99fe8f6` | Docstrings, clearer notebook text, normalisation and timing notes |
+| Robustness | `35c0e1a` | Source acknowledgement, error handling, split checks, report figures |
+| Final | `57b9596`, `9c67373` | Figure sync and README updates |
+
+---
+
+## 14. Limitations and future work
+
+**Limitations**
+
+* Three seeds per configuration give only a rough estimate of variability.
+* One dataset, one optimiser (Adam) and mostly one learning rate.
+* The dropout rate was chosen on the validation set, so its validation accuracy is slightly optimistic (the test set was never used for selection).
+* Each extension varies one factor at a time; depth was only tested at learning rate 1e-3.
+* Timings come from one laptop GPU and are indicative only.
+
+**Future work**
+
+* Combine depth with a tuned learning rate and the best augmentation (translation-only or flip + translation).
+* Add batch normalisation and a learning-rate schedule (cosine or one-cycle).
+* Test deeper residual networks and stronger augmentation (random crops, cutout, mixup).
+* Use five or more seeds and confidence intervals.
+
+---
+
+## 15. Submission contents
+
+The submission ZIP contains:
+
+* `Ex1_MLP.ipynb`, `Ex2_CNN.ipynb`, `Ex3_Regularisation.ipynb`, `Ex4_Width_Depth.ipynb`, with all outputs saved;
+* `README.md` and `requirements.txt`;
+* `results/` (6 JSON files and 25 figures);
+* `report_figures/` (11 report figures, 11 extra figures, `INDEX.md`, `make_report_figures.py`).
+
+Excluded: `data/` (downloaded automatically), `.venv/`, `.git/`, `tools/` and caches.
+
+The report is submitted separately as a PDF: four exercises in order, Individual Contributions at the start, conclusion and references at the end, the signed Generative AI declaration as an appendix, 2,942 words within the 3,000-word limit.
+
+---
+
+## 16. Use of generative AI and source acknowledgement
+
+This work was developed with assistance from a generative AI tool (Claude, Anthropic), declared in Appendix A of the report and on the signed university declaration form. AI assistance was used for idea generation, planning, language refinement, solution design, coding assistance, review of code and analysis, and suggestions for tables and figures. All experiments were run on the author's own computer, every reported number comes from the saved results of those runs, and the author checked, ran and can explain all submitted code and text. The same acknowledgement appears at the top of each notebook.
+
+Third-party software: PyTorch and torchvision (Paszke et al., 2019), NumPy and Matplotlib. Dataset: CIFAR-10 (Krizhevsky, 2009).
+
+---
+
+## 17. References
+
+Kingma, D.P. and Ba, J. (2015) 'Adam: a method for stochastic optimization', *3rd International Conference on Learning Representations (ICLR)*, San Diego. Available at: https://arxiv.org/abs/1412.6980.
+
+Krizhevsky, A. (2009) *Learning multiple layers of features from tiny images*. Technical report, University of Toronto. Available at: https://www.cs.toronto.edu/~kriz/learning-features-2009-TR.pdf.
+
+LeCun, Y., Bottou, L., Bengio, Y. and Haffner, P. (1998) 'Gradient-based learning applied to document recognition', *Proceedings of the IEEE*, 86(11), pp. 2278–2324. doi:10.1109/5.726791.
+
+Paszke, A. et al. (2019) 'PyTorch: an imperative style, high-performance deep learning library', *Advances in Neural Information Processing Systems 32 (NeurIPS 2019)*, pp. 8024–8035.
+
+Shorten, C. and Khoshgoftaar, T.M. (2019) 'A survey on image data augmentation for deep learning', *Journal of Big Data*, 6, article 60. doi:10.1186/s40537-019-0197-0.
+
+Simonyan, K. and Zisserman, A. (2015) 'Very deep convolutional networks for large-scale image recognition', *3rd International Conference on Learning Representations (ICLR)*, San Diego. Available at: https://arxiv.org/abs/1409.1556.
+
+Srivastava, N., Hinton, G., Krizhevsky, A., Sutskever, I. and Salakhutdinov, R. (2014) 'Dropout: a simple way to prevent neural networks from overfitting', *Journal of Machine Learning Research*, 15, pp. 1929–1958. Available at: https://jmlr.org/papers/v15/srivastava14a.html.

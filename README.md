@@ -246,3 +246,250 @@ Exercise 4 builds every network from one function, `make_cnn(channels)`. Each en
 * A clean re-run of all four notebooks reproduced **all 12,859 saved values identically** (see §12).
 
 ---
+## 6. Exercise 1: Multi-layer perceptron
+
+### Architecture
+
+```
+Input 3×32×32 → Flatten (3,072)
+→ Linear(3,072 → 1,024) → ReLU
+→ Linear(1,024 → 512)   → ReLU
+→ Linear(512 → 10)      → logits (softmax inside the cross-entropy loss)
+```
+
+* **3,676,682** trainable parameters, 3.15 million of them in the first layer.
+* ReLU avoids the vanishing gradients of saturating activations; no regularisation is used, so this is a plain baseline.
+
+### Results (seed 42, selected epoch 26)
+
+| Partition | Loss | Accuracy |
+|---|---|---|
+| Training (clean) | 0.277 | 90.51% |
+| Validation | 3.033 | 53.84% |
+| Test | 2.970 | **53.25%** |
+
+### Analysis
+
+* **Strong overfitting:** a 37.3-point gap between training and test accuracy.
+* **Loss vs accuracy:** validation loss is lowest at epoch 5 (1.37) and climbs to 3.12 by epoch 30, while validation accuracy stays at about 51–54%. The network becomes more *confident* in wrong predictions rather than less *accurate*, which is why epochs are selected on validation accuracy.
+* **Errors:** per-class test accuracy ranges from 66.2% (aeroplane) to 34.4% (cat). The largest confusions are between similar classes: cat→dog (209 images), dog→cat (194), truck→automobile (166) and bird→deer (159).
+* **Why:** an MLP treats every pixel as an independent input with no notion of neighbourhood or shape, so it can only learn global colour and layout templates. Classes with distinctive backgrounds (aeroplane: sky) score best.
+
+---
+
+## 7. Exercise 2: Convolutional neural network
+
+### Architecture (three trainable layers)
+
+```
+Input 3×32×32
+→ Conv2d(3 → 32, 3×3, padding 1)  → ReLU → MaxPool 2×2   (32×16×16)
+→ Conv2d(32 → 64, 3×3, padding 1) → ReLU → MaxPool 2×2   (64×8×8)
+→ Flatten (4,096) → Linear(4,096 → 10)
+```
+
+Same data partitions and training settings as Exercise 1.
+
+### MLP vs CNN (single runs, seed 42)
+
+| Metric | MLP | CNN |
+|---|---|---|
+| Training accuracy | 90.51% | 87.19% |
+| Validation accuracy | 53.84% | 72.38% |
+| **Test accuracy** | 53.25% | **71.29%** |
+| Train–test gap (points) | 37.3 | 15.9 |
+| Training loss (selected model) | 0.277 | 0.384 |
+| Validation loss (selected model) | 3.033 | 0.910 |
+| Selected epoch | 26 | 13 |
+| **Trainable parameters** | 3,676,682 | **60,362** |
+| MACs per image | 3.7 M | 5.6 M |
+| Training time, 30 epochs | 17.2 s | 26.6 s |
+
+### Analysis
+
+* The CNN gains **+18.0 test points with 61× fewer parameters** and less than half the overfitting gap.
+* Its validation loss bottoms out at 0.84 (epoch 8) against 1.37 for the MLP, but still rises to 1.54 by epoch 30, so early stopping remains necessary.
+* It trains *slower* despite being smaller, because each kernel is applied at every position: about 5.6 million MACs per image against 3.7 million (3,072·1,024 + 1,024·512 + 512·10 = 3,675,136) for the MLP.
+
+**Why convolution helps** (LeCun et al., 1998):
+
+1. **Local receptive fields:** each unit learns local patterns such as edges and colour transitions.
+2. **Weight sharing:** one kernel is reused everywhere, so the first layer needs only 896 parameters against 3.15 million in the MLP, and a pattern learned in one place is detected anywhere (translation equivariance).
+3. **Pooling and depth:** pooling adds tolerance to small shifts, and the second layer combines first-layer features into larger patterns. The feature-map figure shows edge and colour detectors in layer 1 and coarser, sparser maps in layer 2.
+
+Every class improves, most for deer (+25.5 points) and automobile (+25.3) and least for bird (+7.8). Cat (51.8%) and bird (49.9%) remain the hardest classes, and dog→cat (178 images) is still the largest confusion.
+
+---
+
+## 8. Exercise 3: Regularisation and generalisation
+
+### Method
+
+* **Baseline:** the unchanged Exercise 2 CNN.
+* **Dropout** (Srivastava et al., 2014) on the 4,096 flattened features before the final linear layer, which holds 68% of the parameters. The rate was chosen on **validation** accuracy (three seeds):
+
+  | Dropout rate | 0.25 | **0.5** | 0.75 |
+  |---|---|---|---|
+  | Validation accuracy | 75.27% | **76.32%** | 75.79% |
+
+* **Data augmentation** (Shorten and Khoshgoftaar, 2019) on training batches only: horizontal flip, ±4 px translation and ±10° rotation.
+* Each technique is compared **independently** with the baseline. A **combined** model (dropout 0.5 plus augmentation) is added as an extra.
+* 3 seeds × (baseline + 3 dropout rates + 4 augmentation variants + combined) = **27 runs**.
+
+### Main results (30 epochs, mean ± sd over 3 seeds; all models 60,362 parameters)
+
+| Method | Training % | Validation % | **Test %** | Gap (train − test) | Test change vs baseline (paired) | Selected epoch |
+|---|---|---|---|---|---|---|
+| Baseline | 85.87 ± 1.15 | 72.43 ± 0.05 | 71.24 ± 0.06 | 14.63 ± 1.10 | n/a | 12.0 |
+| Dropout (p = 0.5) | 85.65 ± 0.56 | 76.32 ± 0.18 | 75.40 ± 0.30 | 10.25 ± 0.48 | +4.16 ± 0.24 | 27.0 |
+| Augmentation | 77.60 ± 0.51 | 76.45 ± 0.71 | **75.59 ± 0.68** | 2.01 ± 0.33 | **+4.34 ± 0.65** | 28.7 |
+| Combined | 75.06 ± 0.53 | 74.51 ± 0.57 | 73.67 ± 0.80 | 1.39 ± 0.27 | +2.43 ± 0.74 | 29.3 |
+
+* Both techniques add about four test points and **cannot be ranked at 30 epochs** (augmentation − dropout = +0.18 ± 0.69).
+* They close the gap differently. Dropout keeps training accuracy (85.87% → 85.65%) and **raises test accuracy**. Augmentation lowers training accuracy by 8.3 points, so about two thirds of its 12.6-point gap reduction comes from a **lower training score**. A smaller gap alone is therefore not proof of better generalisation.
+* Baseline validation loss turns upwards after about epoch 8; the regularised models keep improving or level off.
+
+### Augmentation ablation
+
+| Transform | Validation % | Test % | Test change vs baseline |
+|---|---|---|---|
+| Flip only | 75.42 ± 0.51 | 74.12 ± 0.74 | +2.88 ± 0.68 |
+| **Translation only** | **77.15 ± 0.30** | **76.28 ± 0.42** | **+5.03 ± 0.43** |
+| Rotation only | 74.15 ± 0.61 | 72.95 ± 0.26 | +1.71 ± 0.19 |
+| All three | 76.45 ± 0.71 | 75.59 ± 0.68 | +4.34 ± 0.65 |
+
+Translation alone beats all three together by 0.69 ± 0.45 points: CIFAR-10 objects vary in position and left–right orientation but are usually upright, and rotation adds interpolation blur and empty corners. The three-transform variant remains the main method because it was fixed before the results were seen.
+
+### Combined model
+
+At 30 epochs the combined model beats the baseline but is **worse than either technique alone** (−1.92 ± 0.57 vs augmentation, −1.73 ± 0.58 vs dropout). Its training accuracy falls to 75.1%, which suggests this small network is over-regularised or under-trained with both.
+
+### Extension: 60 epochs (outside the main protocol)
+
+The regularised runs selected epochs 27–29 of 30, so the 30-epoch budget may have favoured the baseline. All four methods were repeated for 60 epochs (12 runs):
+
+| Method | Training % | Validation % | **Test %** | Gap | Selected epoch |
+|---|---|---|---|---|---|
+| Baseline | 85.87 ± 1.15 | 72.43 ± 0.05 | 71.24 ± 0.06 | 14.63 ± 1.10 | 12.0 ± 1.0 |
+| Dropout (p = 0.5) | 88.78 ± 1.19 | 77.29 ± 0.36 | 76.37 ± 0.81 | 12.40 ± 0.64 | 46.3 ± 7.4 |
+| **Augmentation** | 80.37 ± 0.27 | **78.38 ± 0.58** | **77.95 ± 0.16** | 2.42 ± 0.25 | 54.3 ± 5.1 |
+| Combined | 77.84 ± 0.29 | 77.23 ± 0.59 | 76.02 ± 0.33 | 1.81 ± 0.04 | 55.3 ± 3.1 |
+
+With more training, **augmentation pulls ahead** (+1.09 ± 0.56 validation points over dropout, about +1.6 test points). The combined model catches up with dropout (−0.05 ± 0.47) but stays below augmentation alone (−1.93 ± 0.22 test). Augmentation and the combined model still peaked at epochs 54–55, so they may not have fully converged.
+
+### Takeaways
+
+* Dropout regularises the classifier: with most parameters in the final layer, randomly silencing half its inputs stops units co-adapting.
+* Augmentation enlarges the effective training set with label-preserving shifts and flips; its advantage grows with training time because augmented data is harder to fit.
+* Rotation is the least useful transform, and combining the two techniques brought no benefit over augmentation alone within these budgets.
+
+---
+
+## 9. Exercise 4: Width, depth and complexity
+
+### Design
+
+* **Width** at fixed depth (two blocks): 16-32, **32-64 (baseline)**, 64-128, 128-256 channels.
+* **Depth** with doubling channels: 32 (one block), **32-64 (baseline)**, 32-64-128, 32-64-128-256.
+* Everything else fixed (kernel, pooling, optimiser, 30 epochs, no dropout or augmentation); three seeds; **21 runs**.
+
+### Results (learning rate 1e-3, mean ± sd over 3 seeds)
+
+| Channels per block | Parameters | MACs (M) | s/epoch | **Validation %** | Test % | Gap (train − val) | Training loss |
+|---|---|---|---|---|---|---|---|
+| 16-32 | 25,578 | 1.64 | 0.54 | 69.96 ± 0.20 | 68.52 ± 0.16 | 8.69 ± 2.40 | 0.625 |
+| **32-64 (baseline)** | 60,362 | 5.64 | 0.93 | 72.43 ± 0.05 | 71.24 ± 0.06 | 13.45 ± 1.18 | 0.422 |
+| 64-128 | 157,578 | 20.73 | 2.56 | 73.51 ± 0.96 | 72.19 ± 0.33 | 16.62 ± 2.52 | 0.304 |
+| 128-256 | 462,602 | 79.20 | 6.15 | 72.47 ± 0.21 | 72.21 ± 0.42 | 12.37 ± 2.07 | 0.447 |
+| 32 (one block) | 82,826 | 0.97 | 0.64 | 66.35 ± 0.50 | 65.19 ± 0.51 | 11.35 ± 1.29 | 0.664 |
+| 32-64-128 | 113,738 | 10.34 | 1.19 | 75.59 ± 0.61 | 74.75 ± 0.57 | 14.46 ± 3.16 | 0.306 |
+| **32-64-128-256** | 398,666 | 15.05 | 1.44 | **76.11 ± 0.26** | **74.96 ± 0.35** | 18.22 ± 5.43 | 0.176 |
+
+### Depth vs width (paired validation differences vs baseline)
+
+| Change | Δ validation accuracy |
+|---|---|
+| One block instead of two | −6.08 ± 0.49 |
+| Third block | +3.17 ± 0.58 |
+| Fourth block (vs baseline) | +3.69 ± 0.24 (the 4th block itself adds +0.52 ± 0.35, within noise) |
+| Width 16-32 | −2.47 ± 0.25 |
+| Width 64-128 | +1.08 ± 0.94 (not clearly different from zero) |
+| Width 128-256 | +0.04 ± 0.26, for **14× the MACs and 6.6× the time per epoch** |
+
+### Complexity
+
+* **Parameter count is a poor guide to cost.** The widest two-block network (462,602 parameters) and the four-block network (398,666) are similar in size, yet the wide one needs 5.3× the MACs and 4.3× the time per epoch and is 3.6 points worse.
+* Pooling halves the resolution after every block, so deeper layers run on small maps and are cheap; widening multiplies the cost of the high-resolution layers.
+* In the one-block network **98.9% of parameters sit in the final linear layer**: it has more parameters than the baseline but is far weaker, because fully connected parameters do not replace convolutional feature extraction.
+* The four-block network beats 64-128 by 2.61 ± 0.70 points with **fewer** MACs (15.05 M vs 20.73 M).
+
+### Overfitting
+
+Every network overfits at this learning rate without regularisation. Mean validation loss reaches its minimum between epochs 4 and 14 and then rises; for the four-block network it is lowest at epoch 5 (0.73) and reaches 1.94 by epoch 30, even though its accuracy is the best, so selecting by accuracy hides growing over-confidence. The gap grows with capacity (18.2 ± 5.4 points for the deepest model); the smallest network has the lowest gap but also the lowest accuracy.
+
+### Extension: learning rate for wider models (outside the main protocol)
+
+The 128-256 network ended with a training loss as high as the baseline's (0.20 vs 0.19 at epoch 30) despite 7.7× the parameters, which pointed to an optimisation problem rather than a capacity limit. The three widths were retrained at **learning rate 3e-4** (9 runs), compared on validation accuracy:
+
+| Channels | Learning rate | **Validation %** | Test % | Selected epoch | Training loss at epoch 30 |
+|---|---|---|---|---|---|
+| 32-64 | 1e-3 | 72.43 ± 0.05 | 71.24 ± 0.06 | 12.0 ± 1.0 | 0.192 |
+| 32-64 | 3e-4 | 71.71 ± 0.53 | 70.91 ± 0.35 | 23.0 ± 6.0 | 0.498 |
+| 64-128 | 1e-3 | 73.51 ± 0.96 | 72.19 ± 0.33 | 10.3 ± 2.1 | 0.067 |
+| 64-128 | 3e-4 | 74.07 ± 0.25 | 73.09 ± 0.21 | 16.0 ± 1.7 | 0.167 |
+| 128-256 | 1e-3 | 72.47 ± 0.21 | 72.21 ± 0.42 | 11.0 ± 2.0 | 0.203 |
+| **128-256** | **3e-4** | **74.73 ± 0.27** | **73.26 ± 0.48** | 12.3 ± 5.9 | 0.030 |
+
+At 3e-4 the widest model is **+2.30 ± 0.28 points above the baseline at the baseline's own better rate** and +0.65 ± 0.34 above 64-128. Width therefore *does* help, but only with a smaller step size and at a large compute cost: the "no width gain" result at 1e-3 was partly an artefact of a single learning rate.
+
+### Takeaways
+
+* Stacking small convolutional blocks with pooling, as in VGG (Simonyan and Zisserman, 2015), was the most efficient way to add capacity: two extra blocks cost 2.7× the MACs and about 1.5× the time for +3.7 points.
+* Larger models overfit more, so regularisation (Exercise 3) matters more as networks grow.
+
+---
+
+## 10. Discussion: is this the highest accuracy possible?
+
+No, and it does not need to be. The brief fixes the architectures (three trainable layers in Exercises 1 and 2, with Exercise 3 built on the Exercise 2 baseline) and marks the quality of controlled comparisons, not the top score.
+
+| Model family | Typical CIFAR-10 test accuracy (approximate) | This project |
+|---|---|---|
+| Three-layer MLP | 50–56% | 53.25% |
+| Three-layer CNN, no regularisation | 68–73% | 71.29% |
+| Small CNN with augmentation | 75–80% | 77.95% (60 epochs) |
+| Deeper CNN + batch norm + augmentation + LR schedule | 85–90% | not in scope |
+| ResNet-style networks | 93–96% | not in scope |
+| Large pretrained models | about 99% | not in scope |
+
+Pushing accuracy higher would have meant changing the baseline, which would break the controlled comparisons the exercises require. The future-work section lists the changes that would.
+
+---
+
+## 11. Figures
+
+The 11 report figures are in `report_figures/`, numbered as in the report:
+
+| Report figure | File | Shows |
+|---|---|---|
+| 1 | `fig01_ex1_mlp_training_validation_curves.png` | MLP training and validation loss and accuracy per epoch |
+| 2 | `fig02_ex2_mlp_vs_cnn_train_val_curves.png` | MLP vs CNN, training **and** validation loss and accuracy |
+| 3 | `fig03_ex2_cnn_feature_maps.png` | CNN feature maps of one test image after each convolution |
+| 4 | `fig04_ex1_ex2_confusion_matrices.png` | Row-normalised test confusion matrices, MLP vs CNN |
+| 5 | `fig05_ex3_augmentation_examples.png` | Original, flip, translation, rotation and combined examples |
+| 6 | `fig06_ex3_train_test_gap.png` | Training vs test accuracy and their gap, 30 and 60 epochs |
+| 7 | `fig07_ex3_validation_loss.png` | Validation loss of the four Ex3 models (mean ± sd) |
+| 8 | `fig08_ex3_ext_60_epoch_validation_loss.png` | Validation loss over 60 epochs |
+| 9 | `fig09_ex4_width_depth_summary.png` | Validation accuracy, training loss and parameters vs width and depth |
+| 10 | `fig10_ex4_accuracy_vs_parameters.png` | Validation accuracy vs parameters, all seven configurations |
+| 11 | `fig11_ex4_ext_learning_rate.png` | Validation accuracy vs width at learning rates 1e-3 and 3e-4 |
+
+Figures 2, 4, 6 and 9 are built from `results/*.json` by:
+
+```bash
+python report_figures/make_report_figures.py results <output_folder>
+```
+
+`report_figures/extra/` holds 11 more figures (dataset samples, class distribution, first-layer filters, per-class comparison, ablation bars, dropout-rate selection, complexity bars, overfitting gap, validation curves, training loss, per-method accuracy curves). `results/figures/` holds all 25 figures written by the notebooks.
+
+---

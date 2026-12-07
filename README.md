@@ -571,15 +571,7 @@ The report is submitted separately as a PDF: four exercises in order, Individual
 
 ---
 
-## 16. Use of generative AI and source acknowledgement
-
-This work was developed with assistance from a generative AI tool (Claude, Anthropic), declared in Appendix A of the report and on the signed university declaration form. AI assistance was used for idea generation, planning, language refinement, solution design, coding assistance, review of code and analysis, and suggestions for tables and figures. All experiments were run on the author's own computer, every reported number comes from the saved results of those runs, and the author checked, ran and can explain all submitted code and text. The same acknowledgement appears at the top of each notebook.
-
-Third-party software: PyTorch and torchvision (Paszke et al., 2019), NumPy and Matplotlib. Dataset: CIFAR-10 (Krizhevsky, 2009).
-
----
-
-## 17. References
+## 16. References
 
 Kingma, D.P. and Ba, J. (2015) 'Adam: a method for stochastic optimization', *3rd International Conference on Learning Representations (ICLR)*, San Diego. Available at: https://arxiv.org/abs/1412.6980.
 
